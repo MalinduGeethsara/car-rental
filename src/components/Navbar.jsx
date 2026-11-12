@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react'
+import { Car, Menu, X } from 'lucide-react'
+
+const links = [
+  { href: '#fleet', label: 'Fleet' },
+  { href: '#requirements', label: 'Requirements' },
+  { href: '#extras', label: 'Extras' },
+  { href: '#policies', label: 'Policies' },
+  { href: '#faq', label: 'FAQ' },
+  { href: '#contact', label: 'Contact' },
+]
+
+export default function Navbar() {
+  const [open, setOpen] = useState(false)
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 20)
+    onScroll()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => window.removeEventListener('scroll', onScroll)
+  }, [])
+
+  return (
+    <header className={`fixed inset-x-0 top-0 z-50 transition ${scrolled || open ? 'bg-ink/80 backdrop-blur-xl border-b border-white/10' : ''}`}>
+      <nav className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4 sm:px-6">
+        <a href="#top" className="flex items-center gap-2 text-lg font-bold">
+          <span className="grid size-9 place-items-center rounded-lg bg-brand"><Car size={20} /></span>
+          <span>Drive<span className="text-brand">Now</span></span>
+        </a>
+
+        <ul className="hidden items-center gap-7 lg:flex">
+          {links.map((l) => (
+            <li key={l.href}><a href={l.href} className="text-sm text-slate-300 hover:text-white">{l.label}</a></li>
+          ))}
+        </ul>
+        <a href="#book" className="btn-primary hidden py-2 text-sm lg:inline-flex">Book now</a>
+
+        <button className="p-2 lg:hidden" onClick={() => setOpen(!open)} aria-label="Toggle menu" aria-expanded={open}>
+          {open ? <X /> : <Menu />}
+        </button>
+      </nav>
+
+      {open && (
+        <ul className="flex flex-col gap-1 px-4 pb-4 lg:hidden">
+          {links.map((l) => (
+            <li key={l.href}>
+              <a href={l.href} onClick={() => setOpen(false)} className="block rounded-lg px-3 py-3 hover:bg-white/5">{l.label}</a>
+            </li>
+          ))}
+          <li><a href="#book" onClick={() => setOpen(false)} className="btn-primary mt-2 w-full">Book now</a></li>
+        </ul>
+      )}
+    </header>
+  )
+}
