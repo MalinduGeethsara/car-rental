@@ -131,9 +131,9 @@ function Bookings() {
   const setRowStatus = async (b, next) => {
     if (next === 'confirmed') {
       const { data } = await supabase.rpc('busy_cars', { p_from: b.pickup, p_to: b.dropoff })
-      if (data?.includes(b.car_id) && !confirm(`${b.car_name} looks fully booked or blocked for ${b.pickup} to ${b.dropoff}. Confirm anyway?`)) return
+      if (data?.includes(b.car_id) && !confirm(`${b.car_name} looks fully booked or blocked for ${b.pickup} to ${b.dropoff}. Confirm anyway?\n\nPress OK to confirm the booking.`)) return
     }
-    if (next === 'cancelled' && !confirm(`Cancel booking ${b.ref}?`)) return
+    if (next === 'cancelled' && !confirm(`Cancel booking ${b.ref} for ${b.name}?\n\nPress OK to cancel the booking.\nPress Cancel to keep it.`)) return
     const { error } = await supabase.from('bookings').update({ status: next }).eq('id', b.id)
     if (error) alert(error.message)
     else load()
@@ -179,7 +179,7 @@ function Bookings() {
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2">
                       {b.status !== 'confirmed' && <button onClick={() => setRowStatus(b, 'confirmed')} className="btn-primary px-3 py-1.5 text-sm"><Check size={16} /> Confirm</button>}
-                      {b.status !== 'cancelled' && <button onClick={() => setRowStatus(b, 'cancelled')} className="btn-ghost px-3 py-1.5 text-sm"><X size={16} /> Cancel</button>}
+                      {b.status !== 'cancelled' && <button onClick={() => setRowStatus(b, 'cancelled')} className="btn-ghost px-3 py-1.5 text-sm"><X size={16} /> Cancel booking</button>}
                       {b.status !== 'pending' && <button onClick={() => setRowStatus(b, 'pending')} className="btn-ghost px-3 py-1.5 text-sm"><RotateCcw size={16} /> Back to pending</button>}
                       <a target="_blank" rel="noreferrer" href={`https://wa.me/${waNumber(b.phone)}?text=${encodeURIComponent(msg)}`}
                         className="btn-ghost px-3 py-1.5 text-sm"><MessageCircle size={16} /> WhatsApp confirmation</a>
@@ -211,7 +211,7 @@ function Blocks() {
     else { setForm({ ...form, note: '' }); load() }
   }
   const remove = async (id) => {
-    if (!confirm('Remove this block?')) return
+    if (!confirm('Remove this block?\n\nPress OK to remove it.')) return
     const { error } = await supabase.from('blocks').delete().eq('id', id)
     if (error) alert(error.message)
     else load()

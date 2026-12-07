@@ -132,6 +132,25 @@ begin
 end
 $$;
 
+-- "Check my booking": returns one booking when both the reference and the phone number match.
+-- Phone numbers are compared by digits only, and by the last 9 digits so '+94 77 123 4567' matches '077 123 4567'.
+-- Returns no personal details beyond what the customer already entered.
+create or replace function public.lookup_booking(p_ref text, p_phone text)
+returns table (ref text, car_id int, car_name text, pickup date, dropoff date, location text, return_location text,
+               driver text, extras text[], estimate int, status text, created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select b.ref, b.car_id, b.car_name, b.pickup, b.dropoff, b.location, b.return_location,
+         b.driver, b.extras, b.estimate, b.status, b.created_at
+  from public.bookings b
+  where b.ref = upper(trim(p_ref))
+    and length(regexp_replace(p_phone, '\D', '', 'g')) >= 6
+    and right(regexp_replace(b.phone, '\D', '', 'g'), 9) = right(regexp_replace(p_phone, '\D', '', 'g'), 9)
+  limit 1
+$$;
+
+revoke all on function public.lookup_booking(text, text) from public;
+grant execute on function public.lookup_booking(text, text) to anon, authenticated;
+
 revoke all on function public.busy_cars(date, date)  from public;
 revoke all on function public.create_booking(jsonb)  from public;
 grant execute on function public.busy_cars(date, date) to anon, authenticated;

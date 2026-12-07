@@ -99,6 +99,7 @@ export default function BookingModal({ car, booking, onClose }) {
           <p className="mt-4 text-sm text-slate-400">
             {car.name} · {form.pickup} to {form.dropoff}. We will check availability and confirm on WhatsApp or by phone within 30 minutes. No payment is taken now.
           </p>
+          <p className="mt-2 text-xs text-slate-500">Save this reference. You can check its status any time under <span className="text-slate-300">My booking</span> at the top of the page.</p>
           <div className="mt-6 grid gap-3">
             <a className="btn-ghost" target="_blank" rel="noreferrer" href={waLink(`Hello DriveNow, my booking reference is ${ref} (${car.name}, ${form.pickup} to ${form.dropoff}).`)}>
               <MessageCircle size={18} /> Message us about {ref}

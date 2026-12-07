@@ -6,6 +6,7 @@ import Fleet from './components/Fleet.jsx'
 import BookingModal from './components/BookingModal.jsx'
 import CarDetails from './components/CarDetails.jsx'
 import WhatsAppButton from './components/WhatsAppButton.jsx'
+import CheckBooking from './components/CheckBooking.jsx'
 import { HowItWorks, Features, Reviews, Contact, Footer } from './components/Sections.jsx'
 import { Requirements, Extras, Policies, FAQ } from './components/RentalInfo.jsx'
 
@@ -20,6 +21,9 @@ export default function App() {
   const closeRent = useCallback(() => setRentCar(null), [])
   const closeDetails = useCallback(() => setDetailCar(null), [])
   const rentFromDetails = (car) => { setDetailCar(null); setRentCar(car) }
+  const [checkOpen, setCheckOpen] = useState(false)
+  const openCheck = useCallback(() => setCheckOpen(true), [])
+  const closeCheck = useCallback(() => setCheckOpen(false), [])
 
   const onSearch = (form) => {
     setBooking(form)
@@ -31,7 +35,7 @@ export default function App() {
       <Suspense fallback={null}>
         <Background3D />
       </Suspense>
-      <Navbar />
+      <Navbar onCheckBooking={openCheck} />
       <main>
         <Hero onSearch={onSearch} />
         <Fleet filter={filter} setFilter={setFilter} booking={booking} onRent={setRentCar} onDetails={setDetailCar} />
@@ -48,6 +52,7 @@ export default function App() {
       <AnimatePresence>
         {detailCar && <CarDetails key={'d' + detailCar.id} car={detailCar} onClose={closeDetails} onRent={rentFromDetails} onSelect={setDetailCar} />}
         {rentCar && <BookingModal key={rentCar.id} car={rentCar} booking={booking} onClose={closeRent} />}
+        {checkOpen && <CheckBooking key="check" onClose={closeCheck} />}
       </AnimatePresence>
       <WhatsAppButton />
     </>
