@@ -1,10 +1,12 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { AnimatePresence } from 'motion/react'
 import Navbar from './components/Navbar.jsx'
 import Hero from './components/Hero.jsx'
 import Fleet from './components/Fleet.jsx'
 import BookingModal from './components/BookingModal.jsx'
-import { HowItWorks, Features, Contact, Footer } from './components/Sections.jsx'
+import CarDetails from './components/CarDetails.jsx'
+import WhatsAppButton from './components/WhatsAppButton.jsx'
+import { HowItWorks, Features, Reviews, Contact, Footer } from './components/Sections.jsx'
 import { Requirements, Extras, Policies, FAQ } from './components/RentalInfo.jsx'
 
 // Scroll-driven 3D background, loaded after the page so text shows first
@@ -14,6 +16,10 @@ export default function App() {
   const [filter, setFilter] = useState('All')
   const [booking, setBooking] = useState(null)
   const [rentCar, setRentCar] = useState(null)
+  const [detailCar, setDetailCar] = useState(null)
+  const closeRent = useCallback(() => setRentCar(null), [])
+  const closeDetails = useCallback(() => setDetailCar(null), [])
+  const rentFromDetails = (car) => { setDetailCar(null); setRentCar(car) }
 
   const onSearch = (form) => {
     setBooking(form)
@@ -28,19 +34,22 @@ export default function App() {
       <Navbar />
       <main>
         <Hero onSearch={onSearch} />
-        <Fleet filter={filter} setFilter={setFilter} booking={booking} onRent={setRentCar} />
+        <Fleet filter={filter} setFilter={setFilter} booking={booking} onRent={setRentCar} onDetails={setDetailCar} />
         <HowItWorks />
         <Requirements />
         <Extras />
         <Policies />
         <Features />
+        <Reviews />
         <FAQ />
         <Contact />
       </main>
       <Footer />
       <AnimatePresence>
-        {rentCar && <BookingModal key={rentCar.id} car={rentCar} booking={booking} onClose={() => setRentCar(null)} />}
+        {detailCar && <CarDetails key={'d' + detailCar.id} car={detailCar} onClose={closeDetails} onRent={rentFromDetails} onSelect={setDetailCar} />}
+        {rentCar && <BookingModal key={rentCar.id} car={rentCar} booking={booking} onClose={closeRent} />}
       </AnimatePresence>
+      <WhatsAppButton />
     </>
   )
 }

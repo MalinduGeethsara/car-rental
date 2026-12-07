@@ -1,6 +1,6 @@
 import { motion } from 'motion/react'
-import { BUSINESS } from '../data/cars.js'
-import { Search, CalendarCheck, KeyRound, ShieldCheck, UserRound, Plane, Headphones, Phone, Mail, MapPin, MessageCircle } from 'lucide-react'
+import { BUSINESS, reviews, GOOGLE_REVIEWS_URL } from '../data/cars.js'
+import { Search, CalendarCheck, KeyRound, ShieldCheck, UserRound, Plane, Headphones, Phone, Mail, MapPin, MessageCircle, Star, ExternalLink } from 'lucide-react'
 
 const reveal = {
   initial: { opacity: 0, y: 40 },
@@ -11,7 +11,7 @@ const reveal = {
 export function HowItWorks() {
   const steps = [
     { icon: Search, title: 'Choose', text: 'Pick a location, dates and the car that fits your trip.' },
-    { icon: CalendarCheck, title: 'Book', text: 'Confirm instantly online and pay securely.' },
+    { icon: CalendarCheck, title: 'Book', text: 'Send your request on WhatsApp or email. We confirm within 30 minutes, and you pay at pick-up.' },
     { icon: KeyRound, title: 'Drive', text: 'Collect your keys, or meet your driver at the airport or hotel.' },
   ]
   return (
@@ -58,6 +58,54 @@ export function Features() {
         </div>
       </div>
     </section>
+  )
+}
+
+// Hidden until real reviews or a Google reviews link are added in cars.js
+export function Reviews() {
+  if (!reviews.length && !GOOGLE_REVIEWS_URL) return null
+  const avg = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : null
+  return (
+    <section id="reviews" className="mx-auto max-w-7xl scroll-mt-20 px-4 py-20 sm:px-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-3xl font-bold sm:text-4xl">What our customers say</h2>
+          {avg && (
+            <p className="mt-2 flex items-center gap-2 text-slate-400">
+              <Stars n={Math.round(avg)} /> {avg.toFixed(1)} from {reviews.length} review{reviews.length === 1 ? '' : 's'}
+            </p>
+          )}
+        </div>
+        {GOOGLE_REVIEWS_URL && (
+          <a href={GOOGLE_REVIEWS_URL} target="_blank" rel="noreferrer" className="btn-ghost text-sm">
+            Read all reviews on Google <ExternalLink size={16} />
+          </a>
+        )}
+      </div>
+      {reviews.length > 0 && (
+        <div className="mt-10 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {reviews.map((r, i) => (
+            <motion.figure key={r.name + i} {...reveal} transition={{ delay: (i % 3) * 0.1 }} className="glass flex flex-col rounded-2xl p-6">
+              <Stars n={r.rating} />
+              <blockquote className="mt-3 flex-1 text-slate-300">“{r.text}”</blockquote>
+              <figcaption className="mt-4 text-sm">
+                <span className="font-semibold">{r.name}</span>
+                {r.from && <span className="text-slate-400"> · {r.from}</span>}
+                {(r.car || r.date) && <span className="block text-xs text-slate-500">{[r.car, r.date].filter(Boolean).join(' · ')}</span>}
+              </figcaption>
+            </motion.figure>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function Stars({ n }) {
+  return (
+    <span className="flex gap-0.5" aria-label={`${n} out of 5 stars`}>
+      {[1, 2, 3, 4, 5].map((i) => <Star key={i} size={16} className={i <= n ? 'fill-brand text-brand' : 'text-slate-600'} />)}
+    </span>
   )
 }
 

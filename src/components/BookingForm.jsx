@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { MapPin, Calendar, Search, UserRound } from 'lucide-react'
 import { locations, categories } from '../data/cars.js'
-
-const today = new Date().toISOString().slice(0, 10)
+import { todayStr, plusDays } from '../lib/dates.js'
 
 export default function BookingForm({ onSearch }) {
+  const today = todayStr()
   const [form, setForm] = useState({ location: locations[0], pickup: today, dropoff: '', type: 'All', driver: 'self' })
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
+  // Keep the return date on or after the pick-up date
+  const setPickup = (e) => {
+    const pickup = e.target.value
+    setForm({ ...form, pickup, dropoff: form.dropoff && pickup && form.dropoff < pickup ? plusDays(pickup, 1) : form.dropoff })
+  }
 
   const submit = (e) => {
     e.preventDefault()
@@ -24,7 +29,7 @@ export default function BookingForm({ onSearch }) {
       </label>
       <label className="text-xs text-slate-400">
         <span className="mb-1.5 flex items-center gap-1"><Calendar size={14} /> Pick-up date</span>
-        <input type="date" required min={today} className="field" value={form.pickup} onChange={set('pickup')} />
+        <input type="date" required min={today} className="field" value={form.pickup} onChange={setPickup} />
       </label>
       <label className="text-xs text-slate-400">
         <span className="mb-1.5 flex items-center gap-1"><Calendar size={14} /> Return date</span>

@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Car, Menu, X } from 'lucide-react'
+import { CurrencySelect } from '../lib/currency.jsx'
+import { reviews, GOOGLE_REVIEWS_URL } from '../data/cars.js'
 
 const links = [
   { href: '#fleet', label: 'Fleet' },
+  ...(reviews.length || GOOGLE_REVIEWS_URL ? [{ href: '#reviews', label: 'Reviews' }] : []),
   { href: '#requirements', label: 'Requirements' },
   { href: '#extras', label: 'Extras' },
   { href: '#policies', label: 'Policies' },
@@ -34,11 +37,13 @@ export default function Navbar() {
             <li key={l.href}><a href={l.href} className="text-sm text-slate-300 hover:text-white">{l.label}</a></li>
           ))}
         </ul>
-        <a href="#book" className="btn-primary hidden py-2 text-sm lg:inline-flex">Book now</a>
-
-        <button className="p-2 lg:hidden" onClick={() => setOpen(!open)} aria-label="Toggle menu" aria-expanded={open}>
-          {open ? <X /> : <Menu />}
-        </button>
+        <div className="flex items-center gap-2 lg:gap-3">
+          <CurrencySelect />
+          <a href="#book" className="btn-primary hidden py-2 text-sm lg:inline-flex">Book now</a>
+          <button className="p-2 lg:hidden" onClick={() => setOpen(!open)} aria-label="Toggle menu" aria-expanded={open}>
+            {open ? <X /> : <Menu />}
+          </button>
+        </div>
       </nav>
 
       {open && (

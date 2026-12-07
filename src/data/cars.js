@@ -5,14 +5,14 @@ export const categories = ['All', 'Economy', 'Sedan', 'SUV', 'Van', 'Electric']
 // extraKm.self: per km over the allowance when self-driving (market ≈ US$0.70/km for cars)
 // extraKm.driver: per km over the allowance with driver (market ≈ US$0.35 car, 0.45 small van, 0.85 large van)
 export const cars = [
-  { id: 1, name: 'Suzuki Wagon R', category: 'Economy', price: 6500, deposit: 25000, extraKm: { self: 210, driver: 105 }, seats: 4, bags: 2, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#93c5fd' },
-  { id: 2, name: 'Toyota Axio', category: 'Sedan', price: 9000, deposit: 30000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#e2e8f0' },
-  { id: 3, name: 'Toyota Prius', category: 'Sedan', price: 11000, deposit: 40000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#cbd5e1' },
-  { id: 4, name: 'Toyota Premio', category: 'Sedan', price: 12000, deposit: 40000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Petrol', ac: true, color: '#a5b4fc' },
-  { id: 5, name: 'Honda Vezel', category: 'SUV', price: 13500, deposit: 50000, extraKm: { self: 240, driver: 135 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#86efac' },
-  { id: 6, name: 'Toyota Land Cruiser Prado', category: 'SUV', price: 35000, deposit: 100000, extraKm: { self: 300, driver: 255 }, seats: 7, bags: 5, transmission: 'Automatic', fuel: 'Diesel', ac: true, color: '#fca5a5' },
-  { id: 7, name: 'Toyota KDH Van', category: 'Van', price: 18000, deposit: 60000, extraKm: { self: 255, driver: 255 }, seats: 14, bags: 10, transmission: 'Manual', fuel: 'Diesel', ac: true, color: '#fde68a' },
-  { id: 8, name: 'Nissan Leaf', category: 'Electric', price: 9500, deposit: 40000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 2, transmission: 'Automatic', fuel: 'Electric', ac: true, color: '#f9a8d4' },
+  { id: 1, name: 'Suzuki Wagon R', image: '/cars/wagon-r.jpg', category: 'Economy', price: 6500, deposit: 25000, extraKm: { self: 210, driver: 105 }, seats: 4, bags: 2, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#93c5fd' },
+  { id: 2, name: 'Toyota Axio', image: '/cars/axio.jpg', category: 'Sedan', price: 9000, deposit: 30000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#e2e8f0' },
+  { id: 3, name: 'Toyota Prius', image: '/cars/prius.jpg', category: 'Sedan', price: 11000, deposit: 40000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#cbd5e1' },
+  { id: 4, name: 'Toyota Premio', image: '/cars/premio.jpg', category: 'Sedan', price: 12000, deposit: 40000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Petrol', ac: true, color: '#a5b4fc' },
+  { id: 5, name: 'Honda Vezel', image: '/cars/vezel.jpg', category: 'SUV', price: 13500, deposit: 50000, extraKm: { self: 240, driver: 135 }, seats: 5, bags: 3, transmission: 'Automatic', fuel: 'Hybrid', ac: true, color: '#86efac' },
+  { id: 6, name: 'Toyota Land Cruiser Prado', image: '/cars/prado.jpg', category: 'SUV', price: 35000, deposit: 100000, extraKm: { self: 300, driver: 255 }, seats: 7, bags: 5, transmission: 'Automatic', fuel: 'Diesel', ac: true, color: '#fca5a5' },
+  { id: 7, name: 'Toyota KDH Van', image: '/cars/kdh.jpg', category: 'Van', price: 18000, deposit: 60000, extraKm: { self: 255, driver: 255 }, seats: 14, bags: 10, transmission: 'Manual', fuel: 'Diesel', ac: true, color: '#fde68a' },
+  { id: 8, name: 'Nissan Leaf', image: '/cars/leaf.jpg', category: 'Electric', price: 9500, deposit: 40000, extraKm: { self: 210, driver: 105 }, seats: 5, bags: 2, transmission: 'Automatic', fuel: 'Electric', ac: true, color: '#f9a8d4' },
 ]
 
 export const locations = [
@@ -57,3 +57,18 @@ export const BUSINESS = {
 }
 
 export const lkr = (n) => 'Rs. ' + n.toLocaleString('en-US')
+
+// Approximate exchange rates for showing prices to tourists (LKR per 1 unit). Bookings stay in LKR.
+export const CURRENCIES = {
+  LKR: { label: 'LKR', rate: 1 },
+  USD: { label: 'US$', rate: 300 },
+  EUR: { label: '€', rate: 330 },
+}
+
+// Link to your Google Business reviews page, e.g. 'https://g.page/r/XXXX/review'. Leave '' to hide the link.
+export const GOOGLE_REVIEWS_URL = ''
+
+// Real customer reviews only (copy them from Google / TripAdvisor with permission).
+// The reviews section stays hidden until there is at least one review or a Google link.
+// Example: { name: 'Anna K.', from: 'Germany', rating: 5, text: '...', car: 'Toyota Axio', date: '2026-11' }
+export const reviews = []

@@ -1,30 +1,52 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
-import CarModel from './CarModel.jsx'
+import CarModel, { VEHICLES } from './CarModel.jsx'
+import Scenery from './Scenery.jsx'
+import { Instances, rng, smooth, clamp01 } from './sceneUtils.jsx'
 
 // Length of the road the camera travels along while the page scrolls
 const ROAD = 600
 // Left-hand lane centre (Sri Lanka drives on the left)
 const LANE_X = -2.1
-const isSmall = typeof window !== 'undefined' && window.innerWidth < 768
 
-// Colour theme for each page section (matched to section ids in App.jsx)
-const PALETTES = [
-  { id: 'top', sky: '#1f0f06', accent: '#f97316', hill: '#3a2414' }, // sunset orange
-  { id: 'fleet', sky: '#060e22', accent: '#3b82f6', hill: '#13213d' }, // night blue
-  { id: 'requirements', sky: '#03171a', accent: '#14b8a6', hill: '#0d2b29' }, // tea-country teal
-  { id: 'faq', sky: '#10071f', accent: '#a855f7', hill: '#231638' }, // purple
-  { id: 'contact', sky: '#1f0f06', accent: '#f97316', hill: '#3a2414' }, // back to orange
-].map((p) => ({ ...p, sky: new THREE.Color(p.sky), accent: new THREE.Color(p.accent), hill: new THREE.Color(p.hill) }))
-
-const smooth = (t) => t * t * (3 - 2 * t)
-const clamp01 = (v) => Math.min(1, Math.max(0, v))
-
-// Small seeded random so the scene looks the same on every visit
-function rng(seed) {
-  return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646
+/** Live device info, so rotating a phone or resizing the window updates the scene */
+function useDevice() {
+  const read = () => {
+    const w = window.innerWidth
+    const coarse = window.matchMedia('(pointer: coarse)').matches
+    const weak = (navigator.hardwareConcurrency || 8) <= 4
+    return { small: w < 768, coarse, low: w < 768 || weak }
+  }
+  const [device, setDevice] = useState(read)
+  useEffect(() => {
+    const update = () => setDevice((d) => {
+      const n = read()
+      return n.small === d.small && n.coarse === d.coarse && n.low === d.low ? d : n
+    })
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+    }
+  }, [])
+  return device
 }
+
+// Look of each page section (matched to section ids in App.jsx):
+// sky/fog colours, which scenery zone surrounds the road, and which vehicle is driving
+const PALETTES = [
+  { id: 'top', zone: 'beach', vehicle: 'sedan', sky: '#1f0f06', accent: '#f97316', hill: '#3a2414', ground: '#17120f', sun: '#f97316', fog: [25, 170] }, // beach sunset with stilt fishermen
+  { id: 'fleet', zone: 'coast', vehicle: 'suv', sky: '#060e22', accent: '#3b82f6', hill: '#13213d', ground: '#2a2418', sun: '#dbeafe', fog: [30, 190] }, // moonlit coast
+  { id: 'requirements', zone: 'tea', vehicle: 'van', sky: '#03171a', accent: '#14b8a6', hill: '#0d2b29', ground: '#0c2418', sun: '#fde68a', fog: [22, 160] }, // tea-country dawn
+  { id: 'faq', zone: 'peaks', vehicle: 'tuktuk', sky: '#10071f', accent: '#a855f7', hill: '#231638', ground: '#120d1f', sun: '#e9d5ff', fog: [12, 135] }, // misty mountains
+  { id: 'contact', zone: 'city', vehicle: 'sedan', sky: '#1f0f06', accent: '#f97316', hill: '#3a2414', ground: '#17120f', sun: '#f97316', fog: [25, 170] }, // back to the city
+].map((p) => ({
+  ...p,
+  sky: new THREE.Color(p.sky), accent: new THREE.Color(p.accent), hill: new THREE.Color(p.hill),
+  ground: new THREE.Color(p.ground), sun: new THREE.Color(p.sun), vehicleIndex: VEHICLES.indexOf(p.vehicle),
+}))
 
 /** Tracks scroll progress (0..1) and where each section starts, without re-rendering React */
 function useScrollState() {
@@ -62,30 +84,21 @@ function useScrollState() {
   return state
 }
 
-function Instances({ count, geometry, material, place }) {
-  const ref = useRef()
-  useLayoutEffect(() => {
-    const m = new THREE.Object3D()
-    for (let i = 0; i < count; i++) {
-      place(m, i)
-      m.updateMatrix()
-      ref.current.setMatrixAt(i, m.matrix)
-    }
-    ref.current.instanceMatrix.needsUpdate = true
-  }, [count, place])
-  return <instancedMesh ref={ref} args={[geometry, material, count]} frustumCulled={false} />
-}
-
-function Scene() {
+function Scene({ device }) {
+  const { small, coarse } = device
   const scroll = useScrollState()
   const { scene, camera } = useThree()
   const sun = useRef()
   const hemi = useRef()
+  const key = useRef()
   const mouse = useRef({ x: 0, y: 0 })
   const cur = useRef({ p: 0 })
   const car = useRef()
   const spin = useRef(0)
   const lastZ = useRef(12)
+  // shared with the scenery and vehicle each frame (no React re-renders)
+  const world = useRef({ carZ: 12, w: { beach: 1, city: 0, coast: 0, tea: 0, peaks: 0 } })
+  const activeVehicle = useRef(0)
 
   // Shared materials: colours are updated every frame to follow the scroll palette
   const mats = useMemo(() => ({
@@ -94,7 +107,8 @@ function Scene() {
     road: new THREE.MeshStandardMaterial({ color: '#0b0d12', roughness: 0.85 }),
     dash: new THREE.MeshBasicMaterial({ color: '#cbd5e1', transparent: true, opacity: 0.55 }),
     pole: new THREE.MeshStandardMaterial({ color: '#1e2330', roughness: 0.6 }),
-    sun: new THREE.MeshBasicMaterial({ color: '#f97316', fog: false, toneMapped: false, transparent: true, opacity: isSmall ? 0.45 : 0.8 }),
+    ground: new THREE.MeshStandardMaterial({ color: '#17120f', roughness: 1 }),
+    sun: new THREE.MeshBasicMaterial({ color: '#f97316', fog: false, toneMapped: false, transparent: true, opacity: 0.8 }),
     dots: new THREE.PointsMaterial({ color: '#f97316', size: 0.18, transparent: true, opacity: 0.85, depthWrite: false }),
   }), [])
 
@@ -106,7 +120,7 @@ function Scene() {
     hill: new THREE.IcosahedronGeometry(1, 0),
   }), [])
 
-  const counts = { dash: Math.floor(ROAD / 8), lights: Math.floor(ROAD / 24) * 2, hills: isSmall ? 50 : 90, dots: isSmall ? 700 : 1600 }
+  const counts = { dash: Math.floor(ROAD / 8), lights: Math.floor(ROAD / 24) * 2, hills: small ? 50 : 90, dots: small ? 700 : 1600 }
 
   const placeDash = useMemo(() => (m, i) => { m.position.set(0, 0.02, 30 - i * 8) }, [])
   const placePole = useMemo(() => (m, i) => {
@@ -121,8 +135,13 @@ function Scene() {
     const r = rng(7)
     return (m, i) => {
       const side = i % 2 ? 1 : -1
-      const s = 8 + r() * 26
-      m.position.set(side * (18 + r() * 80), -s * 0.35, 40 - r() * (ROAD + 80))
+      let s = 8 + r() * 26
+      let x = side * (38 + r() * 80)
+      const z = 40 - r() * (ROAD + 80)
+      // keep the start of the road (the hero view) clear of big hills so the
+      // sunset, Colombo skyline and Lotus Tower show behind the car
+      if (z > -160) { x = side * (170 + Math.abs(x)); s *= 0.6 }
+      m.position.set(x, -s * 0.35, z)
       m.scale.set(s * (1 + r()), s * (0.6 + r() * 0.8), s * (1 + r()))
       m.rotation.set(0, r() * Math.PI, 0)
     }
@@ -142,15 +161,17 @@ function Scene() {
   }, [counts.dots])
 
   useEffect(() => {
+    // touch screens fire pointer moves while scrolling, which would make the camera jump
+    if (coarse) { mouse.current.x = 0; mouse.current.y = 0; return }
     const onMove = (e) => {
       mouse.current.x = (e.clientX / window.innerWidth) * 2 - 1
       mouse.current.y = (e.clientY / window.innerHeight) * 2 - 1
     }
     window.addEventListener('pointermove', onMove, { passive: true })
     return () => window.removeEventListener('pointermove', onMove)
-  }, [])
+  }, [coarse])
 
-  const tmp = useMemo(() => ({ sky: new THREE.Color(), accent: new THREE.Color(), hill: new THREE.Color() }), [])
+  const tmp = useMemo(() => ({ sky: new THREE.Color(), accent: new THREE.Color(), hill: new THREE.Color(), ground: new THREE.Color(), sun: new THREE.Color() }), [])
 
   useFrame((state, dt) => {
     // ease towards the real scroll position for a smooth, cinematic feel
@@ -174,38 +195,69 @@ function Scene() {
 
     // camera: close 3/4 rear view in the hero, then a higher chase view with gentle sway
     const { width: w, height: hh } = state.size
+    const aspect = w / Math.max(1, hh)
+    // two-column hero (lg breakpoint): car sits beside the text, otherwise below it
     const wide = w >= 1024
-    const dist = lerp(w < 768 ? 14 : 7.2, 15, h)
+    // fit the car to the screen shape: narrow/portrait screens pull the camera back
+    // so the whole car stays in frame on phones and tablets alike
+    const heroDist = wide ? 7.2 : THREE.MathUtils.clamp(7.2 * (1.5 / aspect), 8.5, 14.5)
+    const chaseDist = 15 + Math.max(0, 1 - aspect) * 6
+    const dist = lerp(heroDist, chaseDist, h)
+    // touch devices have no cursor, so give them a slow idle sway instead
+    const swayX = coarse ? Math.sin(t * 0.25) * 0.35 : mouse.current.x * 0.6
+    const swayY = coarse ? Math.sin(t * 0.18) * 0.1 : mouse.current.y * 0.3
+    // on portrait screens follow the left lane more closely so the vehicle stays near the middle
+    const chaseX = aspect < 1 ? LANE_X * 0.65 : 0
     camera.position.set(
-      lerp(1.7, 0, h) + Math.sin(p * Math.PI * 3) * 1.2 * h + mouse.current.x * 0.6,
-      lerp(1.9, 3.4, h) - mouse.current.y * 0.3,
+      lerp(1.7, chaseX, h) + Math.sin(p * Math.PI * 3) * 1.2 * h + swayX,
+      lerp(1.9, 3.4, h) - swayY,
       carZ + dist,
     )
-    camera.lookAt(lerp(LANE_X, 0, h), lerp(0.75, 2, h) + Math.sin(t * 0.3) * 0.05, carZ - lerp(0, 28, h))
+    camera.lookAt(lerp(LANE_X, chaseX, h), lerp(0.75, 2, h) + Math.sin(t * 0.3) * 0.05, carZ - lerp(0, 28, h))
 
     // lens shift: move the car (and the road's vanishing point with it) into the empty part of the hero
-    camera.setViewOffset(w, hh, wide ? -0.23 * w * (1 - h) : 0, (wide ? 0.04 : -0.24) * hh * (1 - h), w, hh)
+    // short landscape screens (phones on their side) have little room below the text, so shift less
+    const downShift = wide ? 0.04 : aspect > 1.3 ? -0.12 : -0.24
+    const sideShift = wide ? -0.23 : -0.07 // centre the car under the stacked text on phones/tablets
+    camera.setViewOffset(w, hh, sideShift * w * (1 - h), downShift * hh * (1 - h), w, hh)
 
     // blend palette between the two sections around the current scroll point
     let i = 0
     while (i < stops.length - 2 && p > stops[i + 1].p) i++
     const a = stops[i], b = stops[i + 1]
-    const k = smooth(clamp01((p - a.p) / Math.max(0.0001, b.p - a.p)))
+    // hold each section's look for most of the way, then change over as the next section arrives
+    const k = smooth(clamp01(((p - a.p) / Math.max(0.0001, b.p - a.p) - 0.55) / 0.45))
     tmp.sky.lerpColors(a.pal.sky, b.pal.sky, k)
     tmp.accent.lerpColors(a.pal.accent, b.pal.accent, k)
     tmp.hill.lerpColors(a.pal.hill, b.pal.hill, k)
+    tmp.ground.lerpColors(a.pal.ground, b.pal.ground, k)
+    tmp.sun.lerpColors(a.pal.sun, b.pal.sun, k)
+    scene.fog.near = lerp(a.pal.fog[0], b.pal.fog[0], k)
+    scene.fog.far = lerp(a.pal.fog[1], b.pal.fog[1], k)
+
+    // scenery zone weights and which vehicle is on the road
+    const wz = world.current.w
+    wz.beach = wz.city = wz.coast = wz.tea = wz.peaks = 0
+    wz[a.pal.zone] += 1 - k
+    wz[b.pal.zone] += k
+    world.current.carZ = carZ
+    activeVehicle.current = (k < 0.5 ? a : b).pal.vehicleIndex
 
     scene.background.copy(tmp.sky)
     scene.fog.color.copy(tmp.sky)
     mats.accent.color.copy(tmp.accent)
     mats.dots.color.copy(tmp.accent)
-    mats.sun.color.copy(tmp.accent)
+    mats.sun.color.copy(tmp.sun)
+    mats.ground.color.copy(tmp.ground)
+    key.current.color.copy(tmp.sun)
     mats.hill.color.copy(tmp.hill)
     hemi.current.color.copy(tmp.accent)
 
     // sun stays on the horizon ahead and pulses softly
     sun.current.position.set(0, 26, carZ - 230)
-    sun.current.scale.setScalar((isSmall ? 0.6 : 1) * (1 + Math.sin(t * 0.8) * 0.03))
+    // keep the sun inside the frame on narrow screens
+    sun.current.scale.setScalar(THREE.MathUtils.clamp(aspect, 0.45, 1) * (1 + Math.sin(t * 0.8) * 0.03))
+    mats.sun.opacity = small ? 0.5 : 0.8
   })
 
   return (
@@ -213,7 +265,12 @@ function Scene() {
       <color attach="background" args={['#1f0f06']} />
       <fog attach="fog" args={['#1f0f06', 25, 170]} />
       <hemisphereLight ref={hemi} args={['#f97316', '#05060a', 0.9]} />
-      <directionalLight position={[10, 20, 10]} intensity={0.5} />
+      <directionalLight ref={key} position={[-10, 20, -30]} intensity={1.1} />
+
+      {/* ground under everything; its colour follows the scenery zone */}
+      <mesh rotation-x={-Math.PI / 2} position={[0, -0.03, 40 - ROAD / 2]} material={mats.ground}>
+        <planeGeometry args={[500, ROAD + 300]} />
+      </mesh>
 
       {/* road with glowing edges and lane dashes */}
       <mesh rotation-x={-Math.PI / 2} position={[0, 0, 40 - ROAD / 2]} material={mats.road}>
@@ -233,8 +290,11 @@ function Scene() {
       {/* floating light particles */}
       <points geometry={dotsGeo} material={mats.dots} />
 
-      {/* the hero car, driving on the road */}
-      <CarModel ref={car} spin={spin} />
+      {/* city, coast, tea country and mountains, growing in as you scroll */}
+      <Scenery world={world} road={ROAD} small={small} />
+
+      {/* the vehicle on the road: changes to match each section */}
+      <CarModel ref={car} spin={spin} active={activeVehicle} />
 
       {/* glowing sun on the horizon */}
       <mesh ref={sun} material={mats.sun}>
@@ -245,10 +305,13 @@ function Scene() {
 }
 
 export default function Background3D() {
+  const device = useDevice()
   return (
-    <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10">
-      <Canvas dpr={[1, isSmall ? 1.25 : 1.75]} camera={{ fov: 60, near: 0.1, far: 400, position: [0, 3, 20] }} gl={{ antialias: !isSmall, powerPreference: 'high-performance' }}>
-        <Scene />
+    // h-lvh: sized to the largest mobile viewport so the canvas doesn't resize/jump
+    // when the browser's address bar shows or hides while scrolling
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 -z-10 h-lvh">
+      <Canvas dpr={[1, device.low ? 1.25 : 1.75]} camera={{ fov: 60, near: 0.1, far: 400, position: [0, 3, 20] }} gl={{ antialias: !device.small, powerPreference: 'high-performance' }}>
+        <Scene device={device} />
       </Canvas>
       {/* dark veil keeps text readable on top of the scene */}
       <div className="absolute inset-0 bg-linear-to-b from-ink/20 via-ink/35 to-ink/60" />
